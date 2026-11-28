@@ -1,0 +1,21 @@
+# Local runtime data & SQLite WAL files
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db

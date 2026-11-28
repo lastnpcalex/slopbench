@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXO Slopbench — 14-Point Forensic Slop Benchmark</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #f4f4f0;
+      --bg-surface: #ffffff;
+      --bg-subtle: #ecece6;
+      --bg-code: #f8f8f5;
+      --border-hairline: #d4d4cc;
+      --border-strong: #18181b;
+      --ink-primary: #141416;
+      --ink-secondary: #52525b;
+      --ink-muted: #71717a;
+
+      --accent-clean: #15803d;
+      --accent-clean-bg: #dcfce7;
+      --accent-clean-border: #86efac;
+      --accent-warn: #b45309;
+      --accent-warn-bg: #fef3c7;
+      --accent-warn-border: #fcd34d;
+      --accent-hot: #c2410c;
+      --accent-hot-bg: #ffedd5;
+      --accent-hot-border: #fdba74;
+      --accent-crit: #be123c;
+      --accent-crit-bg: #ffe4e6;
+      --accent-crit-border: #fda4af;
+
+      --btn-primary-bg: #141416;
+      --btn-primary-ink: #ffffff;
+      --btn-primary-hover: #27272a;
+
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+    body {
+      margin: 0; padding: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    code, pre, .mono { font-family: var(--font-mono); }
+
+    .bench-shell {
+      width: 100%; max-width: 1360px;
+      margin: 0 auto; padding: 0 16px 64px;
+      position: relative; z-index: 2;
+    }
+    @media (min-width: 768px) { .bench-shell { padding: 0 28px 80px; } }
+
+    .slop-ambient-bg { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+
+    /* Header */
+    .bench-header {
+      border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      position: sticky; top: 0; z-index: 40;
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+    .header-inner {
+      max-width: 1360px; margin: 0 auto; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    @media (min-width: 768px) { .header-inner { padding: 14px 28px; } }
+    .brand-group { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 34px; height: 34px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-sm);
+      display: grid; place-items: center; font-family: var(--font-mono); font-weight: 700; font-size: 13px;
+      background: var(--bg-canvas); color: var(--ink-primary); flex-shrink: 0;
+    }
+    .brand-text-wrap { display: flex; flex-direction: column; gap: 1px; }
+    .brand-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; margin: 0; color: var(--ink-primary); }
+    .brand-spec-tag {
+      font-family: var(--font-mono); font-size: 11px; color: var(--ink-secondary);
+      border: 1px solid var(--border-hairline); padding: 1px 6px; border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+    }
+    .brand-sub { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
+
+    .hypocrite-ping-status {
+      display: none; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px;
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7;
+    }
+    .mode-switch-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mode-toggle-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+      background: var(--bg-surface); color: var(--ink-primary);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600; cursor: pointer; min-height: 36px;
+    }
+    .mode-toggle-btn:hover { background: var(--bg-subtle); }
+    .mode-indicator-square { width: 8px; height: 8px; border-radius: 2px; background: var(--accent-clean); display: inline-block; }
+    .ref-link {
+      font-family: var(--font-mono); font-size: 11px; color: var(--ink-secondary); text-decoration: none;
+      padding: 8px 10px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+    }
+    .ref-link:hover { color: var(--ink-primary); border-color: var(--border-strong); }
+
+    /* Masthead */
+    .bench-masthead { padding: 22px 0 16px; display: flex; flex-direction: column; gap: 10px; }
+    .slop-eyebrow-pill {
+      display: none; width: fit-content; align-items: center; gap: 6px; padding: 5px 14px;
+      border-radius: 999px; font-size: 12px; font-weight: 600; color: #e9d5ff;
+      background: linear-gradient(90deg, rgba(168, 85, 247, 0.25), rgba(6, 182, 212, 0.25));
+      border: 1px solid rgba(192, 132, 252, 0.45);
+    }
+    .masthead-h1 {
+      margin: 0; font-size: clamp(22px, 3vw, 29px); font-weight: 700;
+      letter-spacing: -0.03em; line-height: 1.18; color: var(--ink-primary);
+    }
+    .masthead-serif-word { font-style: normal; font-family: inherit; position: relative; display: inline-block; }
+    .masthead-underline-svg {
+      display: none; position: absolute; left: -4px; right: -4px; bottom: -6px;
+      width: calc(100% + 8px); height: 10px; pointer-events: none;
+    }
+    .masthead-desc { margin: 0; max-width: 82ch; font-size: 14px; color: var(--ink-secondary); }
+    .hypocrite-notice {
+      display: none; margin-top: 6px; padding: 12px 16px; border-radius: 10px; font-size: 13px;
+      background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(12px);
+      border: 1px solid rgba(192, 132, 252, 0.35); border-left: 5px solid #a855f7; color: #e2e8f0;
+    }
+
+    /* Panels & Grid */
+    .panel {
+      background: var(--bg-surface); border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+    }
+    .panel-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border-hairline);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .panel-title {
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--ink-primary); margin: 0; display: flex; align-items: center; gap: 8px;
+    }
+    .panel-body { padding: 16px; }
+    .workspace-grid { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+    @media (min-width: 1100px) {
+      .workspace-grid { grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); }
+    }
+
+    /* Tabs */
+    .tab-bar {
+      display: flex; border-bottom: 1px solid var(--border-hairline);
+      background: var(--bg-subtle); border-radius: var(--radius-md) var(--radius-md) 0 0; overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1 1 auto; padding: 11px 12px; border: none; border-right: 1px solid var(--border-hairline);
+      border-bottom: 2px solid transparent; background: transparent; color: var(--ink-secondary);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600; cursor: pointer;
+      white-space: nowrap; text-align: center; min-height: 42px;
+    }
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn:hover { color: var(--ink-primary); background: rgba(0,0,0,0.03); }
+    .tab-btn.active { background: var(--bg-surface); color: var(--ink-primary); border-bottom-color: var(--border-strong); }
+    .tab-pane { display: none; padding: 16px; }
+    .tab-pane.active { display: block; }
+
+    /* Presets & Inputs */
+    .preset-label {
+      font-family: var(--font-mono); font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--ink-muted); margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .preset-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 14px; }
+    @media (min-width: 560px) { .preset-grid { grid-template-columns: repeat(2, 1fr); } }
+    .preset-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas); color: var(--ink-primary); cursor: pointer; text-align: left;
+    }
+    .preset-btn:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
+    .preset-btn.active-preset { border-color: var(--border-strong); background: var(--bg-surface); box-shadow: inset 3px 0 0 var(--border-strong); }
+    .preset-name { font-size: 12.5px; font-weight: 600; display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 6px; }
+    .preset-est {
+      font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-secondary);
+      padding: 1px 5px; border-radius: 3px; background: var(--bg-subtle); border: 1px solid var(--border-hairline);
+    }
+    .preset-meta { font-size: 11px; color: var(--ink-muted); }
+
+    .analyzer-textarea, .json-textarea, .text-input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm); background: var(--bg-code); color: var(--ink-primary);
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.5; outline: none;
+    }
+    .analyzer-textarea { min-height: 250px; max-height: 500px; resize: vertical; }
+    .json-textarea { min-height: 92px; resize: vertical; font-size: 11.5px; }
+    .text-input:focus, .analyzer-textarea:focus, .json-textarea:focus { border-color: var(--border-strong); }
+
+    .meta-row {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px;
+    }
+    @media (max-width: 600px) { .meta-row { grid-template-columns: 1fr; } }
+
+    .input-toolbar {
+      margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .input-stats { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); display: flex; gap: 12px; flex-wrap: wrap; }
+    .check-inline {
+      display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono);
+      font-size: 11px; color: var(--ink-secondary); cursor: pointer;
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 13px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 11.5px;
+      font-weight: 600; cursor: pointer; border: 1px solid var(--border-hairline);
+      background: var(--bg-surface); color: var(--ink-primary); min-height: 36px; text-decoration: none;
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--btn-primary-bg); color: var(--btn-primary-ink); border-color: var(--btn-primary-bg); }
+    .btn-primary:hover { background: var(--btn-primary-hover); border-color: var(--btn-primary-hover); }
+    .btn-sm { padding: 5px 10px; font-size: 11px; min-height: 30px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .json-import-box { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border-hairline); }
+    .json-import-toggle {
+      background: none; border: none; padding: 0; font-family: var(--font-mono); font-size: 11.5px;
+      font-weight: 600; color: var(--ink-secondary); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .json-import-drawer { margin-top: 10px; display: none; }
+    .json-import-drawer.open { display: block; }
+
+    /* Manual List */
+    .manual-list { display: flex; flex-direction: column; gap: 8px; max-height: 490px; overflow-y: auto; padding-right: 4px; }
+    .manual-item {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center;
+      padding: 10px 12px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); background: var(--bg-canvas);
+    }
+    .manual-item.is-active { background: var(--bg-surface); border-color: var(--border-strong); }
+    .manual-check { width: 17px; height: 17px; accent-color: var(--border-strong); cursor: pointer; }
+    .manual-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .manual-num { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+    .manual-name { font-size: 13px; font-weight: 600; color: var(--ink-primary); }
+    .manual-cue { font-size: 11.5px; color: var(--ink-secondary); margin-top: 2px; }
+    .stepper {
+      display: inline-flex; align-items: center; border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm); background: var(--bg-surface); overflow: hidden;
+    }
+    .stepper-btn {
+      width: 28px; height: 28px; border: none; background: transparent; color: var(--ink-primary);
+      font-family: var(--font-mono); font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .stepper-btn:hover { background: var(--bg-subtle); }
+    .stepper-val {
+      min-width: 28px; text-align: center; font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+      border-left: 1px solid var(--border-hairline); border-right: 1px solid var(--border-hairline); padding: 3px 4px;
+    }
+
+    /* Live Scanner & Compare & History */
+    .cors-callout {
+      padding: 10px 12px; border: 1px solid var(--border-hairline); border-left: 3px solid var(--border-strong);
+      border-radius: var(--radius-sm); background: var(--bg-canvas); font-size: 12px; color: var(--ink-secondary); margin-bottom: 12px;
+    }
+    .snippet-box {
+      background: var(--bg-code); border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+      padding: 10px; font-family: var(--font-mono); font-size: 11px; max-height: 130px; overflow: auto;
+      white-space: pre-wrap; word-break: break-all; margin-bottom: 10px;
+    }
+    .bookmarklet-drag {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+      border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm);
+      background: var(--bg-subtle); color: var(--ink-primary); font-family: var(--font-mono);
+      font-size: 11px; font-weight: 700; text-decoration: none; cursor: grab;
+    }
+    .url-scan-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .url-scan-bar .text-input { flex: 1; }
+
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    @media (max-width: 640px) { .compare-grid { grid-template-columns: 1fr; } }
+    .compare-summary-box {
+      border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+      background: var(--bg-canvas); padding: 12px; margin-top: 10px; font-size: 12px;
+    }
+    .delta-pos { color: var(--accent-clean); font-weight: 700; }
+    .delta-neg { color: var(--accent-crit); font-weight: 700; }
+
+    .runs-table-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .data-table th, .data-table td {
+      padding: 7px 9px; border-bottom: 1px solid var(--border-hairline); text-align: left;
+    }
+    .data-table th {
+      font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase;
+      background: var(--bg-subtle); color: var(--ink-secondary); position: sticky; top: 0;
+    }
+    .data-table tr.clickable:hover { background: var(--bg-subtle); cursor: pointer; }
+    .mini-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 600px) { .mini-stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    /* Scorecard & Radar */
+    .dashboard-stack { display: flex; flex-direction: column; gap: 16px; }
+    .scorecard-panel { position: relative; overflow: hidden; }
+    .score-top-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    @media (max-width: 520px) { .score-top-grid { grid-template-columns: 1fr; } }
+    .metric-cell {
+      padding: 12px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+      background: var(--bg-canvas); display: flex; flex-direction: column; gap: 4px;
+    }
+    .metric-label { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
+    .metric-value { font-family: var(--font-mono); font-size: 28px; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }
+    .metric-denom { font-size: 15px; color: var(--ink-muted); font-weight: 500; }
+    .metric-sub { font-family: var(--font-mono); font-size: 11px; color: var(--ink-secondary); }
+
+    .segment-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+      font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-muted); text-transform: uppercase;
+    }
+    .segment-bar { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; margin-bottom: 16px; }
+    .seg-cell {
+      height: 26px; border-radius: 3px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
+      display: grid; place-items: center; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+      color: var(--ink-muted); cursor: pointer;
+    }
+    .seg-cell:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+    .seg-cell.hit { background: var(--border-strong); border-color: var(--border-strong); color: #fff; }
+    .seg-cell.hit-warn { background: var(--accent-warn); border-color: var(--accent-warn); color: #fff; }
+    .seg-cell.hit-hot { background: var(--accent-hot); border-color: var(--accent-hot); color: #fff; }
+    .seg-cell.hit-crit { background: var(--accent-crit); border-color: var(--accent-crit); color: #fff; }
+
+    .tier-box {
+      padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-hairline);
+      background: var(--bg-canvas); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .tier-badge { font-family: var(--font-mono); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid transparent; }
+    .tier-0 { background: var(--accent-clean-bg); color: var(--accent-clean); border-color: var(--accent-clean-border); }
+    .tier-1 { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+    .tier-2 { background: var(--accent-warn-bg); color: var(--accent-warn); border-color: var(--accent-warn-border); }
+    .tier-3 { background: var(--accent-hot-bg); color: var(--accent-hot); border-color: var(--accent-hot-border); }
+    .tier-4 { background: var(--accent-crit-bg); color: var(--accent-crit); border-color: var(--accent-crit-border); }
+    .tier-5 { background: #141416; color: #ffffff; border-color: #141416; }
+    .tier-verdict { font-size: 12.5px; color: var(--ink-secondary); flex: 1 1 200px; }
+
+    .scan-source-pill {
+      display: none; margin-top: 10px; padding: 6px 10px; border-radius: var(--radius-sm);
+      background: var(--bg-subtle); border: 1px solid var(--border-hairline);
+      font-family: var(--font-mono); font-size: 11px; color: var(--ink-secondary);
+      justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .scan-source-pill.visible { display: flex; }
+
+    .bonus-box {
+      display: none; margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-sm);
+      background: var(--accent-warn-bg); border: 1px solid var(--accent-warn-border);
+      font-family: var(--font-mono); font-size: 11px; color: var(--accent-warn);
+    }
+    .bonus-box.visible { display: block; }
+
+    .category-layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: center; }
+    @media (min-width: 580px) { .category-layout { grid-template-columns: minmax(0, 1.2fr) 210px; } }
+    .cat-bars { display: flex; flex-direction: column; gap: 12px; }
+    .cat-row { display: flex; flex-direction: column; gap: 5px; }
+    .cat-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; }
+    .cat-name { font-weight: 600; color: var(--ink-primary); }
+    .cat-ids { font-family: var(--font-mono); font-size: 10px; color: var(--ink-muted); margin-left: 6px; }
+    .cat-score { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; }
+    .cat-track { height: 8px; width: 100%; background: var(--bg-subtle); border: 1px solid var(--border-hairline); border-radius: 2px; overflow: hidden; }
+    .cat-fill { height: 100%; width: 0%; background: var(--border-strong); transition: width 0.35s ease; }
+    .radar-wrap { display: flex; justify-content: center; padding: 6px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); background: var(--bg-canvas); }
+    .radar-svg { width: 196px; height: 196px; overflow: visible; }
+
+    /* Forensic Matrix */
+    .matrix-section { margin-top: 22px; }
+    .filter-group { display: inline-flex; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-canvas); }
+    .filter-btn {
+      border: none; border-right: 1px solid var(--border-hairline); background: transparent; color: var(--ink-secondary);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 6px 10px; cursor: pointer;
+    }
+    .filter-btn:last-child { border-right: none; }
+    .filter-btn.active { background: var(--border-strong); color: #ffffff; }
+    .matrix-row { border-bottom: 1px solid var(--border-hairline); }
+    .matrix-row:last-child { border-bottom: none; }
+    .matrix-row.flash-highlight { animation: rowFlash 1.2s ease; }
+    @keyframes rowFlash { 0% { background: #fef08a; } 100% { background: transparent; } }
+    .matrix-main { padding: 12px 16px; display: grid; grid-template-columns: 36px minmax(0, 1.5fr) auto auto auto; gap: 12px; align-items: center; }
+    @media (max-width: 780px) {
+      .matrix-main { grid-template-columns: 32px minmax(0, 1fr) auto; row-gap: 10px; }
+      .matrix-cat-col { display: none; }
+      .matrix-controls-col { grid-column: 2 / 4; display: flex; justify-content: space-between; align-items: center; }
+    }
+    .el-num { font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--ink-muted); }
+    .matrix-row.is-detected .el-num { color: var(--ink-primary); }
+    .el-title-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .el-name { font-size: 14px; font-weight: 600; }
+    .el-class-tag { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-secondary); background: var(--bg-subtle); border: 1px solid var(--border-hairline); padding: 1px 6px; border-radius: 3px; }
+    .el-desc { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+    .matrix-cat-col { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-secondary); white-space: nowrap; padding: 3px 7px; border-radius: 3px; background: var(--bg-canvas); border: 1px solid var(--border-hairline); }
+    .status-pill { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 3px; white-space: nowrap; }
+    .status-clean { background: var(--accent-clean-bg); color: var(--accent-clean); border: 1px solid var(--accent-clean-border); }
+    .status-detected { background: var(--accent-crit-bg); color: var(--accent-crit); border: 1px solid var(--accent-crit-border); }
+    .matrix-controls-col { display: flex; align-items: center; gap: 8px; }
+    .manual-tag { font-family: var(--font-mono); font-size: 9.5px; color: var(--accent-warn); font-weight: 700; text-transform: uppercase; }
+    .evidence-btn {
+      background: transparent; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm);
+      padding: 5px 8px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-secondary); cursor: pointer; min-height: 30px;
+    }
+    .evidence-drawer { display: none; padding: 0 16px 14px 64px; }
+    @media (max-width: 780px) { .evidence-drawer { padding: 0 16px 14px 16px; } }
+    .matrix-row.expanded .evidence-drawer { display: block; }
+    .evidence-box { background: var(--bg-code); border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); padding: 10px 12px; font-size: 12px; }
+    .evidence-heading { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 6px; }
+    .evidence-chips { display: flex; flex-direction: column; gap: 5px; }
+    .evidence-chip { font-family: var(--font-mono); font-size: 11px; padding: 5px 8px; border-radius: 3px; background: var(--bg-surface); border: 1px solid var(--border-hairline); word-break: break-word; }
+    .evidence-fix { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border-hairline); font-size: 11.5px; color: var(--ink-secondary); }
+    .evidence-empty { font-size: 12px; color: var(--ink-secondary); }
+
+    .export-bar { margin-top: 20px; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .export-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-secondary); }
+    .toast-region { position: fixed; bottom: 20px; right: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast-msg { background: #141416; color: #fff; border: 1px solid #27272a; padding: 10px 14px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); max-width: 340px; }
+
+    /* Hypocrite Mode */
+    @keyframes slopPing { 75%, 100% { transform: scale(2.2); opacity: 0; } }
+    @keyframes slopShimmer { 0% { transform: translateX(-120%) skewX(-20deg); } 100% { transform: translateX(240%) skewX(-20deg); } }
+    @keyframes slopFloat { 0%, 100% { transform: translate(0,0) scale(1); } 50% { transform: translate(24px,-18px) scale(1.06); } }
+    body.slop-mode {
+      --bg-canvas: #070814; --bg-surface: rgba(15, 20, 40, 0.68); --bg-subtle: rgba(30, 38, 72, 0.55);
+      --bg-code: rgba(8, 11, 24, 0.85); --border-hairline: rgba(148, 163, 184, 0.22); --border-strong: #c084fc;
+      --ink-primary: #f8fafc; --ink-secondary: #94a3b8; --ink-muted: #94a3b8;
+      --accent-clean: #34d399; --accent-clean-bg: rgba(16,185,129,0.16); --accent-clean-border: rgba(52,211,153,0.45);
+      --accent-crit: #fb7185; --accent-crit-bg: rgba(244,63,94,0.16); --accent-crit-border: rgba(251,113,133,0.45);
+      background: radial-gradient(circle at 12% 10%, #1c1038 0%, #070814 48%, #04111d 100%);
+    }
+    body.slop-mode .slop-ambient-bg { display: block; }
+    .slop-orb { position: absolute; border-radius: 999px; filter: blur(90px); opacity: 0.34; animation: slopFloat 12s ease-in-out infinite; }
+    .slop-orb-1 { width: 420px; height: 420px; background: #9333ea; top: -100px; left: -80px; }
+    .slop-orb-2 { width: 380px; height: 380px; background: #06b6d4; top: 35%; right: -120px; animation-delay: -4s; }
+    .slop-orb-3 { width: 340px; height: 340px; background: #ec4899; bottom: -80px; left: 30%; animation-delay: -8s; }
+    body.slop-mode .bench-header { background: rgba(7, 8, 20, 0.72); backdrop-filter: blur(18px); border-bottom: 1px solid rgba(192,132,252,0.25); }
+    body.slop-mode .hypocrite-ping-status, body.slop-mode .slop-eyebrow-pill, body.slop-mode .masthead-underline-svg, body.slop-mode .hypocrite-notice { display: inline-flex; }
+    body.slop-mode .hypocrite-notice { display: block; }
+    body.slop-mode .masthead-h1 { background: linear-gradient(90deg, #f0abfc 0%, #a855f7 32%, #38bdf8 68%, #34d399 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    body.slop-mode .masthead-serif-word { font-family: var(--font-serif); font-style: italic; background: linear-gradient(90deg, #fde047, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    body.slop-mode .panel { background: rgba(15, 20, 42, 0.62); backdrop-filter: blur(18px); border: 1px solid rgba(192,132,252,0.25); border-left: 5px solid #a855f7; border-radius: 16px; }
+    body.slop-mode .btn-primary, body.slop-mode .mode-toggle-btn { position: relative; overflow: hidden; background: linear-gradient(135deg, #9333ea 0%, #6366f1 50%, #06b6d4 100%); color: #fff; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28); }
+    body.slop-mode .cat-fill { background: linear-gradient(90deg, #a855f7, #06b6d4); }
+    .ping-dot-wrap { position: relative; display: inline-flex; width: 9px; height: 9px; }
+    .ping-dot-ring { position: absolute; inset: 0; border-radius: 999px; background: #34d399; animation: slopPing 1.4s cubic-bezier(0,0,0.2,1) infinite; }
+    .ping-dot-core { position: relative; width: 9px; height: 9px; border-radius: 999px; background: #10b981; }
+  </style>
+</head>
+<body>
+  <div class="slop-ambient-bg" aria-hidden="true">
+    <div class="slop-orb slop-orb-1"></div>
+    <div class="slop-orb slop-orb-2"></div>
+    <div class="slop-orb slop-orb-3"></div>
+  </div>
+
+  <header class="bench-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">SB</div>
+        <div class="brand-text-wrap">
+          <div class="brand-title-row">
+            <h1 class="brand-title">EXO SLOPBENCH</h1>
+            <span class="brand-spec-tag">14-PT + MCP</span>
+            <span class="hypocrite-ping-status" id="hypocriteStatusPill">
+              <span class="ping-dot-wrap"><span class="ping-dot-ring"></span><span class="ping-dot-core"></span></span>
+              AI Engine Active • All Systems Operational
+            </span>
+          </div>
+          <div class="brand-sub">Forensic Slopstrap benchmark for Loom agent UI, copy &amp; live pages</div>
+        </div>
+      </div>
+
+      <div class="mode-switch-wrap">
+        <a class="ref-link" href="/llms.txt" target="_blank">API: /LLMS.TXT</a>
+        <a class="ref-link" href="https://slopstrap.mikelacher.com/" target="_blank" rel="noopener noreferrer">REF: SLOPSTRAP.COM</a>
+        <button type="button" id="modeToggleBtn" class="mode-toggle-btn" aria-pressed="false">
+          <span class="mode-indicator-square" id="modeIndicator"></span>
+          <span id="modeToggleLabel">BENCH MODE: FORENSIC (0% SLOP)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="bench-shell">
+    <section class="bench-masthead">
+      <div class="slop-eyebrow-pill">Introducing EXO Slopbench — Now with Agentic Self-Awareness</div>
+      <h2 class="masthead-h1">
+        Quantify how many Slopstrap elements appear in an agent's
+        <span class="masthead-serif-word">
+          output
+          <svg class="masthead-underline-svg" viewBox="0 0 180 14" fill="none" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M3 10.5C42 2.5 118 2 177 8.5" stroke="#f472b6" stroke-width="3.5" stroke-linecap="round" />
+          </svg>
+        </span>
+        or live webpage.
+      </h2>
+      <p class="masthead-desc">
+        Loom agents call the <code>slopbench</code> MCP tools (or <code>POST /api/analyze</code>) to audit HTML, JSX/TSX, CSS, Markdown copy, or live headless-Chromium URLs, log runs to the shared leaderboard, and compare de-slop iterations.
+      </p>
+      <div class="hypocrite-notice" role="status">
+        <strong>Hypocrite Mode Active:</strong> Blinking status dots, gradient typography, an arbitrary italic serif word, a marker underline, eyebrow pills, frosted glass cards, and fat left borders are now active inside the benchmark UI itself.
+      </div>
+    </section>
+
+    <div class="workspace-grid">
+      <!-- LEFT: 5-TAB WORKBENCH -->
+      <section class="panel" aria-label="Benchmark Input Workbench">
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="analyzer">01 // Analyzer</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="manual">02 // Manual</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="scanner">03 // Live URL</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="compare">04 // A/B Diff</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="history">05 // Agent Log</button>
+        </div>
+
+        <!-- TAB 1: CODE / PASTE ANALYZER -->
+        <div id="tab-analyzer" class="tab-pane active" role="tabpanel">
+          <div class="preset-label">
+            <span>Demo Presets (1-Click Load)</span>
+            <span class="mono">Server AST + JSX + Copy</span>
+          </div>
+          <div class="preset-grid">
+            <button type="button" class="preset-btn" data-preset="plumbing">
+              <span class="preset-name"><span>Bob's Local Plumbing</span><span class="preset-est">0/14</span></span>
+              <span class="preset-meta">Plain artisanal human HTML</span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="saas">
+              <span class="preset-name"><span>Typical SaaS Dashboard</span><span class="preset-est">6/14</span></span>
+              <span class="preset-meta">Moderate Tailwind metrics dashboard</span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="yc">
+              <span class="preset-name"><span>YC AI Startup Landing Page</span><span class="preset-est">11/14</span></span>
+              <span class="preset-meta">Heavy LLM vibes, testimonials &amp; prose</span>
+            </button>
+            <button type="button" class="preset-btn" data-preset="overdrive">
+              <span class="preset-name"><span>Full Slopstrap Overdrive</span><span class="preset-est">14/14</span></span>
+              <span class="preset-meta">All 14 official elements triggered</span>
+            </button>
+          </div>
+
+          <label for="codeInput" class="preset-label" style="margin-top: 6px;">
+            <span>Paste Raw HTML, JSX/TSX, CSS, Markdown, or Copy</span>
+            <span id="liveParseBadge" class="mono">IDLE</span>
+          </label>
+          <textarea id="codeInput" class="analyzer-textarea" spellcheck="false" placeholder="Paste HTML, React JSX, Tailwind markup, CSS, or agent output..."></textarea>
+
+          <div class="meta-row">
+            <input type="text" id="runLabelInput" class="text-input" placeholder="Label (optional)" />
+            <input type="text" id="runAgentInput" class="text-input" placeholder="Agent (e.g. claude, codex)" />
+            <input type="text" id="runModelInput" class="text-input" placeholder="Model (optional)" />
+          </div>
+
+          <div class="input-toolbar">
+            <div class="input-stats">
+              <span id="charCount">0 chars</span>
+              <span id="lineCount">0 lines</span>
+              <span id="parseTime">0 ms</span>
+            </div>
+            <div class="btn-row">
+              <label class="check-inline"><input type="checkbox" id="renderBrowserChk" /> Render Chromium</label>
+              <button type="button" id="clearInputBtn" class="btn btn-sm">Clear</button>
+              <button type="button" id="analyzeNowBtn" class="btn btn-sm">Analyze</button>
+              <button type="button" id="saveRunBtn" class="btn btn-primary btn-sm">Analyze &amp; Save</button>
+            </div>
+          </div>
+
+          <div class="json-import-box">
+            <button type="button" id="toggleJsonDrawerBtn" class="json-import-toggle" aria-expanded="false">
+              <span id="jsonDrawerArrow">▸</span> Import Live Scan JSON (DevTools Console / Bookmarklet)
+            </button>
+            <div id="jsonImportDrawer" class="json-import-drawer">
+              <textarea id="jsonImportInput" class="json-textarea" spellcheck="false" placeholder='Paste JSON report from DevTools scanner...'></textarea>
+              <div class="btn-row" style="margin-top: 8px; justify-content: flex-end;">
+                <button type="button" id="importJsonBtn" class="btn btn-primary btn-sm">Load Scan JSON</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: MANUAL VISUAL AUDIT -->
+        <div id="tab-manual" class="tab-pane" role="tabpanel">
+          <div class="preset-label" style="margin-bottom: 10px;">
+            <span>Side-by-Side Visual Checklist (Synced with Matrix)</span>
+            <button type="button" id="resetOverridesBtn" class="btn btn-sm">Clear Manual Edits</button>
+          </div>
+          <div id="manualAuditList" class="manual-list"></div>
+        </div>
+
+        <!-- TAB 3: LIVE URL SCANNER (PLAYWRIGHT + DEVTOOLS FALLBACK) -->
+        <div id="tab-scanner" class="tab-pane" role="tabpanel">
+          <div class="preset-label">
+            <span>1. Headless Chromium Live URL Scanner</span>
+            <span class="mono">Computed Styles + Static DOM</span>
+          </div>
+          <div class="url-scan-bar">
+            <input type="url" id="liveUrlInput" class="text-input" placeholder="http://127.0.0.1:8105/ or https://example.com" />
+            <button type="button" id="scanLiveUrlBtn" class="btn btn-primary btn-sm">Scan Live URL</button>
+          </div>
+          <div class="cors-callout">
+            Runs headless Chromium on the Slopbench server to evaluate real <code>getComputedStyle()</code> values (<code>backdropFilter</code>, <code>borderLeftWidth</code>, <code>backgroundClip</code>, serif/sans mismatches, wide SVG underlines, CSS Grid tracks) and logs the run to the Agent Log.
+          </div>
+
+          <div class="preset-label" style="margin-top: 14px;">
+            <span>2. Fallback: DevTools Console Snippet / Bookmarklet</span>
+            <span class="mono">Offline • Zero CORS</span>
+          </div>
+          <pre id="scannerSnippetPreview" class="snippet-box"></pre>
+          <div class="btn-row" style="margin-bottom: 10px;">
+            <button type="button" id="copyScannerBtn" class="btn btn-sm">Copy Console Snippet</button>
+            <a id="bookmarkletLink" class="bookmarklet-drag" href="#">Drag Bookmarklet: Slopstrap Scan</a>
+          </div>
+          <textarea id="scannerJsonPaste" class="json-textarea" spellcheck="false" placeholder="Paste DevTools JSON output here..."></textarea>
+          <div class="btn-row" style="margin-top: 8px; justify-content: flex-end;">
+            <button type="button" id="loadScannerJsonBtn" class="btn btn-sm">Import Console JSON</button>
+          </div>
+        </div>
+
+        <!-- TAB 4: A/B DE-SLOP COMPARE -->
+        <div id="tab-compare" class="tab-pane" role="tabpanel">
+          <div class="preset-label">
+            <span>A/B De-Slop Diff (Before vs. After Refactor)</span>
+            <button type="button" id="runCompareBtn" class="btn btn-primary btn-sm">Compare Outputs</button>
+          </div>
+          <div class="compare-grid">
+            <div>
+              <div class="preset-label"><span>Before (Draft A)</span></div>
+              <textarea id="compareBeforeInput" class="json-textarea" style="min-height: 200px;" spellcheck="false" placeholder="Paste original draft..."></textarea>
+            </div>
+            <div>
+              <div class="preset-label"><span>After (Draft B)</span></div>
+              <textarea id="compareAfterInput" class="json-textarea" style="min-height: 200px;" spellcheck="false" placeholder="Paste de-slopped draft..."></textarea>
+            </div>
+          </div>
+          <div id="compareResultBox" class="compare-summary-box">
+            Paste two versions (or click "Use Current" below) and run Compare to inspect element &amp; index deltas.
+          </div>
+          <div class="btn-row" style="margin-top: 8px;">
+            <button type="button" id="loadCurrentToBeforeBtn" class="btn btn-sm">Current -> Before</button>
+            <button type="button" id="loadCurrentToAfterBtn" class="btn btn-sm">Current -> After</button>
+          </div>
+        </div>
+
+        <!-- TAB 5: AGENT RUNS & LEADERBOARD -->
+        <div id="tab-history" class="tab-pane" role="tabpanel">
+          <div class="preset-label">
+            <span>Loom Agent &amp; Model Leaderboard</span>
+            <button type="button" id="refreshHistoryBtn" class="btn btn-sm">Refresh</button>
+          </div>
+          <div class="mini-stats-grid" id="lbTotalsGrid">
+            <div class="metric-cell"><span class="metric-label">Runs</span><span class="mono" id="lbTotalRuns">0</span></div>
+            <div class="metric-cell"><span class="metric-label">Avg Index</span><span class="mono" id="lbAvgIndex">0</span></div>
+            <div class="metric-cell"><span class="metric-label">Avg Hits</span><span class="mono" id="lbAvgHits">0</span></div>
+            <div class="metric-cell"><span class="metric-label">Clean (0/14)</span><span class="mono" id="lbCleanRuns">0</span></div>
+          </div>
+
+          <div class="preset-label"><span>By Model / Agent (Lowest Avg Slop Index First)</span></div>
+          <div class="runs-table-wrap" style="max-height: 150px; margin-bottom: 12px;">
+            <table class="data-table">
+              <thead><tr><th>Model</th><th>Runs</th><th>Avg Index</th><th>Avg Hits</th><th>Clean</th></tr></thead>
+              <tbody id="lbModelBody"><tr><td colspan="5" class="mono">No runs saved yet.</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="preset-label"><span>Recent Benchmarked Outputs (Click row to load)</span></div>
+          <div class="runs-table-wrap" style="max-height: 230px;">
+            <table class="data-table">
+              <thead><tr><th>Target / Label</th><th>Agent / Model</th><th>Score</th><th>Index</th><th>Tier</th></tr></thead>
+              <tbody id="recentRunsBody"><tr><td colspan="5" class="mono">No runs saved yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: SCORECARD & RADAR -->
+      <div class="dashboard-stack">
+        <section class="panel scorecard-panel" aria-label="Benchmark Scorecard">
+          <div class="panel-header">
+            <h3 class="panel-title">Telemetry Scorecard</h3>
+            <span id="auditModeChip" class="brand-spec-tag">SOURCE: STATIC ANALYZER</span>
+          </div>
+          <div class="panel-body">
+            <div class="score-top-grid">
+              <div class="metric-cell">
+                <span class="metric-label">Elements Detected</span>
+                <div class="metric-value"><span id="elementsDetectedVal">0</span><span class="metric-denom"> / 14</span></div>
+                <span id="coveragePctSub" class="metric-sub">0.0% coverage</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">Slopstrap Index</span>
+                <div class="metric-value"><span id="slopIndexVal">0</span><span class="metric-denom"> / 100</span></div>
+                <span id="indexFormulaSub" class="metric-sub">weighted score</span>
+              </div>
+              <div class="metric-cell">
+                <span class="metric-label">Slop Instances</span>
+                <div class="metric-value"><span id="totalInstancesVal">0</span></div>
+                <span id="densitySub" class="metric-sub">0.0 avg / hit</span>
+              </div>
+            </div>
+
+            <div class="segment-header">
+              <span>14-Point Element Signature (Click cell to jump)</span>
+              <span id="segmentSummary">0 / 14 ACTIVE</span>
+            </div>
+            <div id="segmentBar" class="segment-bar" role="group"></div>
+
+            <div class="tier-box">
+              <span id="tierBadge" class="tier-badge tier-0">Artisanal Human HTML</span>
+              <span id="tierVerdict" class="tier-verdict">Zero detected Slopstrap signatures.</span>
+            </div>
+
+            <div id="bonusDiagnosticsBox" class="bonus-box"></div>
+
+            <div id="scanSourcePill" class="scan-source-pill">
+              <span id="scanSourceText">Live Scan: —</span>
+              <button type="button" id="clearLiveScanBtn" class="btn btn-sm" style="min-height: 24px; padding: 2px 8px;">Exit Live Scan</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Category Breakdown">
+          <div class="panel-header">
+            <h3 class="panel-title">Category Breakdown</h3>
+            <span class="brand-spec-tag">4 DIMENSIONS</span>
+          </div>
+          <div class="panel-body">
+            <div class="category-layout">
+              <div id="categoryBars" class="cat-bars"></div>
+              <div class="radar-wrap">
+                <svg id="radarSvg" class="radar-svg" viewBox="-115 -115 230 230" role="img" aria-label="4-axis Slopstrap radar chart"></svg>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- FULL-WIDTH 14-ELEMENT MATRIX -->
+    <section class="panel matrix-section" aria-label="14-Element Forensic Matrix">
+      <div class="panel-header">
+        <h3 class="panel-title">14-Element Forensic Matrix</h3>
+        <div class="btn-row">
+          <div class="filter-group" role="group">
+            <button type="button" class="filter-btn active" data-filter="all">All (<span id="filterCountAll">14</span>)</button>
+            <button type="button" class="filter-btn" data-filter="detected">Detected (<span id="filterCountDetected">0</span>)</button>
+            <button type="button" class="filter-btn" data-filter="clean">Clean (<span id="filterCountClean">14</span>)</button>
+          </div>
+          <button type="button" id="toggleAllEvidenceBtn" class="btn btn-sm">Expand Evidence</button>
+        </div>
+      </div>
+      <div id="forensicMatrix" class="matrix-list"></div>
+    </section>
+
+    <section class="panel export-bar" aria-label="Export and Share Controls">
+      <div class="export-meta" id="exportSummaryText">READY // Export benchmark scorecard.</div>
+      <div class="btn-row">
+        <button type="button" id="copyMarkdownBtn" class="btn btn-primary btn-sm">Copy Markdown Scorecard</button>
+        <button type="button" id="copyJsonBtn" class="btn btn-sm">Copy JSON Report</button>
+        <button type="button" id="resetBenchBtn" class="btn btn-sm">Reset Bench</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+
+      let SPEC = { categories: [], elements: [], presets: {} };
+      const state = {
+        slopMode: false,
+        activeTab: 'analyzer',
+        activePreset: 'saas',
+        filter: 'all',
+        expandedIds: new Set(),
+        allExpanded: false,
+        sourceMode: 'static',
+        liveMeta: null,
+        lastDurationMs: 0,
+        lastReport: null,
+        elements: {},
+        bonusDiagnostics: []
+      };
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function normalizeSnippet(str, maxLen) {
+        const cleaned = String(str || '').replace(/\s+/g, ' ').trim();
+        return cleaned.length <= (maxLen || 96) ? cleaned : cleaned.slice(0, (maxLen || 96) - 1) + '…';
+      }
+
+      function showToast(msg) {
+        const region = $('toastRegion');
+        const el = document.createElement('div');
+        el.className = 'toast-msg';
+        el.textContent = msg;
+        region.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      }
+
+      function copyToClipboard(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+      function fallbackCopy(text, successMsg) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed'; ta.style.left = '-9999px';
+          document.body.appendChild(ta); ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(ok ? successMsg : 'Clipboard blocked — copy manually.');
+        } catch (e) {
+          showToast('Clipboard unavailable.');
+        }
+      }
+
+      function getEffectiveCount(id) {
+        const entry = state.elements[id];
+        if (!entry) return 0;
+        return entry.manualOverride !== null ? entry.manualOverride : entry.autoCount;
+      }
+
+      function classifyTier(detectedCount) {
+        if (detectedCount <= 0) return { label: 'Artisanal Human HTML', cls: 'tier-0', verdict: 'Zero Slopstrap elements detected. Grounded, intentional craft.' };
+        if (detectedCount <= 3) return { label: 'Lightly Vibed', cls: 'tier-1', verdict: 'Minor traces of modern SaaS tropes. Mostly grounded and legible.' };
+        if (detectedCount <= 6) return { label: 'Standard SaaS Boilerplate', cls: 'tier-2', verdict: 'Classic Tailwind dashboard profile. Predictable SaaS chrome.' };
+        if (detectedCount <= 10) return { label: 'Hastily Vibecoded', cls: 'tier-3', verdict: 'Heavy concentration of LLM UI reflexes. Looks single-prompted.' };
+        if (detectedCount <= 13) return { label: 'YC Demo Day Singularity', cls: 'tier-4', verdict: 'Peak AI startup convergence. Indistinguishable from generic templates.' };
+        return { label: 'Certified Machine-God Slop (14/14)', cls: 'tier-5', verdict: '100% Slopstrap saturation achieved. Every official trope is firing simultaneously.' };
+      }
+
+      function computeMetrics() {
+        let detectedCount = 0;
+        let totalInstances = 0;
+        SPEC.elements.forEach((el) => {
+          const c = getEffectiveCount(el.id);
+          if (c > 0) detectedCount++;
+          totalInstances += c;
+        });
+        let index = 0;
+        if (detectedCount > 0) {
+          const coverageScore = (detectedCount / 14) * 78;
+          const intensityScore = Math.min(22, Math.round(Math.log2(1 + totalInstances) * 4.4));
+          index = Math.min(100, Math.round(coverageScore + intensityScore));
+          if (detectedCount === 14 && totalInstances >= 16) index = 100;
+        }
+        const tier = classifyTier(detectedCount);
+        const catStats = SPEC.categories.map((cat) => {
+          let hits = 0;
+          let instances = 0;
+          cat.elements.forEach((id) => {
+            const c = getEffectiveCount(id);
+            if (c > 0) hits++;
+            instances += c;
+          });
+          return {
+            id: cat.id, name: cat.name, short: cat.short, elements: cat.elements,
+            hits, max: cat.elements.length, ratio: hits / cat.elements.length, instances
+          };
+        });
+        return { detectedCount, totalInstances, index, tier, catStats };
+      }
+
+      function renderRadarSvg(catStats) {
+        const svg = $('radarSvg');
+        const maxR = 72;
+        const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+        const gridColor = state.slopMode ? 'rgba(148,163,184,0.28)' : '#d4d4cc';
+        const axisColor = state.slopMode ? 'rgba(192,132,252,0.35)' : '#a1a1aa';
+        const labelColor = state.slopMode ? '#cbd5e1' : '#3f3f46';
+        const polyFill = state.slopMode ? 'rgba(168,85,247,0.36)' : 'rgba(20,20,22,0.14)';
+        const polyStroke = state.slopMode ? '#38bdf8' : '#141416';
+        const dotFill = state.slopMode ? '#f0abfc' : '#141416';
+
+        let out = '';
+        [0.25, 0.5, 0.75, 1].forEach((step) => {
+          const pts = angles.map((a) => (Math.cos(a) * maxR * step).toFixed(1) + ',' + (Math.sin(a) * maxR * step).toFixed(1)).join(' ');
+          out += `<polygon points="${pts}" fill="none" stroke="${gridColor}" stroke-width="1" />`;
+        });
+        angles.forEach((a) => {
+          out += `<line x1="0" y1="0" x2="${(Math.cos(a) * maxR).toFixed(1)}" y2="${(Math.sin(a) * maxR).toFixed(1)}" stroke="${axisColor}" stroke-width="1" stroke-dasharray="2,2" />`;
+        });
+        const dataPts = catStats.map((c, i) => {
+          const r = Math.max(4, c.ratio * maxR);
+          return { x: Math.cos(angles[i]) * r, y: Math.sin(angles[i]) * r };
+        });
+        out += `<polygon points="${dataPts.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}" fill="${polyFill}" stroke="${polyStroke}" stroke-width="2" stroke-linejoin="round" />`;
+        dataPts.forEach((p) => { out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="${dotFill}" />`; });
+        const labelOffsets = [
+          { x: 0, y: -86, anchor: 'middle' },
+          { x: 76, y: 3, anchor: 'start' },
+          { x: 0, y: 94, anchor: 'middle' },
+          { x: -76, y: 3, anchor: 'end' }
+        ];
+        catStats.forEach((c, i) => {
+          const pos = labelOffsets[i];
+          out += `<text x="${pos.x}" y="${pos.y}" text-anchor="${pos.anchor}" fill="${labelColor}" font-family="var(--font-mono)" font-size="8.5" font-weight="600">${escapeHtml(c.short)}</text>`;
+        });
+        svg.innerHTML = out;
+      }
+
+      function renderAll() {
+        if (!SPEC.elements.length) return;
+        const m = computeMetrics();
+        $('elementsDetectedVal').textContent = String(m.detectedCount);
+        $('coveragePctSub').textContent = ((m.detectedCount / 14) * 100).toFixed(1) + '% coverage';
+        $('slopIndexVal').textContent = String(m.index);
+        $('totalInstancesVal').textContent = String(m.totalInstances);
+        $('densitySub').textContent = m.detectedCount > 0 ? (m.totalInstances / m.detectedCount).toFixed(1) + ' avg / hit' : '0.0 avg / hit';
+
+        const tierBadge = $('tierBadge');
+        tierBadge.textContent = m.tier.label;
+        tierBadge.className = 'tier-badge ' + m.tier.cls;
+        $('tierVerdict').textContent = m.tier.verdict;
+
+        const bonusBox = $('bonusDiagnosticsBox');
+        if (state.bonusDiagnostics && state.bonusDiagnostics.length) {
+          bonusBox.classList.add('visible');
+          bonusBox.innerHTML = '<strong>Extended Diagnostics:</strong> ' + state.bonusDiagnostics.map(escapeHtml).join(' • ');
+        } else {
+          bonusBox.classList.remove('visible');
+          bonusBox.innerHTML = '';
+        }
+
+        const hasOverrides = SPEC.elements.some((el) => state.elements[el.id].manualOverride !== null);
+        if (state.sourceMode === 'live' && state.liveMeta) {
+          $('auditModeChip').textContent = hasOverrides ? 'SOURCE: LIVE SCAN + MANUAL' : 'SOURCE: LIVE CHROMIUM SCAN';
+          $('scanSourcePill').classList.add('visible');
+          $('scanSourceText').textContent = 'Live Scan: ' + normalizeSnippet(state.liveMeta.title || state.liveMeta.url, 48);
+        } else if (state.sourceMode === 'saved' && state.liveMeta) {
+          $('auditModeChip').textContent = 'SOURCE: SAVED AGENT RUN';
+          $('scanSourcePill').classList.add('visible');
+          $('scanSourceText').textContent = 'Saved Run: ' + normalizeSnippet(state.liveMeta.title || state.liveMeta.url, 48);
+        } else {
+          $('auditModeChip').textContent = hasOverrides ? 'SOURCE: ANALYZER + MANUAL' : 'SOURCE: STATIC ANALYZER';
+          $('scanSourcePill').classList.remove('visible');
+        }
+
+        $('segmentSummary').textContent = m.detectedCount + ' / 14 ACTIVE';
+        $('segmentBar').innerHTML = SPEC.elements.map((el) => {
+          const c = getEffectiveCount(el.id);
+          let hitCls = '';
+          if (c > 0) {
+            if (m.detectedCount >= 11) hitCls = 'hit-crit';
+            else if (m.detectedCount >= 7) hitCls = 'hit-hot';
+            else if (m.detectedCount >= 4) hitCls = 'hit-warn';
+            else hitCls = 'hit';
+          }
+          return `<button type="button" class="seg-cell ${hitCls}" data-jump-id="${el.id}" title="${el.code}: ${escapeHtml(el.name)} (${c} found)">${el.code}</button>`;
+        }).join('');
+
+        $('categoryBars').innerHTML = m.catStats.map((cat) => {
+          const pct = Math.round(cat.ratio * 100);
+          const idList = cat.elements.map((n) => String(n).padStart(2, '0')).join(', ');
+          return `<div class="cat-row">
+            <div class="cat-meta">
+              <div><span class="cat-name">${escapeHtml(cat.name)}</span><span class="cat-ids">[${idList}]</span></div>
+              <span class="cat-score">${cat.hits} / ${cat.max} (${pct}%)</span>
+            </div>
+            <div class="cat-track"><div class="cat-fill" style="width:${pct}%;"></div></div>
+          </div>`;
+        }).join('');
+        renderRadarSvg(m.catStats);
+
+        $('filterCountAll').textContent = '14';
+        $('filterCountDetected').textContent = String(m.detectedCount);
+        $('filterCountClean').textContent = String(14 - m.detectedCount);
+
+        $('manualAuditList').innerHTML = SPEC.elements.map((el) => {
+          const count = getEffectiveCount(el.id);
+          const checked = count > 0;
+          return `<div class="manual-item ${checked ? 'is-active' : ''}">
+            <input type="checkbox" class="manual-check" data-manual-check="${el.id}" ${checked ? 'checked' : ''} />
+            <div class="manual-info">
+              <div class="manual-name-row"><span class="manual-num">${el.code}</span><span class="manual-name">${escapeHtml(el.name)}</span></div>
+              <div class="manual-cue">${escapeHtml(el.auditCue)}</div>
+            </div>
+            <div class="stepper">
+              <button type="button" class="stepper-btn" data-step-id="${el.id}" data-step="-1">−</button>
+              <span class="stepper-val">${count}</span>
+              <button type="button" class="stepper-btn" data-step-id="${el.id}" data-step="1">+</button>
+            </div>
+          </div>`;
+        }).join('');
+
+        let matrixHtml = '';
+        let visibleRows = 0;
+        SPEC.elements.forEach((el) => {
+          const entry = state.elements[el.id];
+          const count = getEffectiveCount(el.id);
+          const detected = count > 0;
+          if (state.filter === 'detected' && !detected) return;
+          if (state.filter === 'clean' && detected) return;
+          visibleRows++;
+
+          const isExpanded = state.expandedIds.has(el.id);
+          const isManual = entry.manualOverride !== null;
+          let evidenceBody = '';
+          if (entry.autoEvidence.length > 0) {
+            const hits = entry.autoHits || [];
+            evidenceBody = `<div class="evidence-heading">Detected Matches (${entry.autoEvidence.length} unique signals)</div>
+              <div class="evidence-chips">${entry.autoEvidence.slice(0, 8).map((snip, idx) => {
+                const h = hits[idx];
+                const lineTag = h && h.line ? `[L${h.line}] ` : '';
+                return `<div class="evidence-chip">${escapeHtml(lineTag + snip)}</div>`;
+              }).join('')}</div>
+              <div class="evidence-fix"><strong>De-Slop Fix:</strong> ${escapeHtml(el.fix)}</div>`;
+          } else if (isManual && count > 0) {
+            evidenceBody = `<div class="evidence-heading">Manual Visual Audit Entry</div>
+              <div class="evidence-empty">Logged manually (${count} instance${count === 1 ? '' : 's'}).</div>
+              <div class="evidence-fix"><strong>De-Slop Fix:</strong> ${escapeHtml(el.fix)}</div>`;
+          } else {
+            evidenceBody = `<div class="evidence-heading">Clean — Zero Triggers</div>
+              <div class="evidence-empty">Detector checks: ${escapeHtml(el.auditCue)}</div>`;
+          }
+
+          matrixHtml += `<div class="matrix-row ${detected ? 'is-detected' : ''} ${isExpanded ? 'expanded' : ''}" id="matrix-row-${el.id}">
+            <div class="matrix-main">
+              <div class="el-num">${el.code}</div>
+              <div class="el-title-col">
+                <div class="el-title-line">
+                  <span class="el-name">${escapeHtml(el.name)}</span>
+                  <span class="el-class-tag">${escapeHtml(el.tag)}</span>
+                  ${isManual ? '<span class="manual-tag">MANUAL</span>' : ''}
+                </div>
+                <div class="el-desc">${escapeHtml(el.shortDesc)}</div>
+              </div>
+              <div class="matrix-cat-col">${escapeHtml(el.categoryLabel)}</div>
+              <div><span class="status-pill ${detected ? 'status-detected' : 'status-clean'}">${detected ? 'DETECTED' : 'CLEAN'}</span></div>
+              <div class="matrix-controls-col">
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" data-step-id="${el.id}" data-step="-1">−</button>
+                  <span class="stepper-val">${count}</span>
+                  <button type="button" class="stepper-btn" data-step-id="${el.id}" data-step="1">+</button>
+                </div>
+                <button type="button" class="evidence-btn" data-toggle-evidence="${el.id}">${isExpanded ? '▾ Hide' : '▸ Evidence'}</button>
+              </div>
+            </div>
+            <div class="evidence-drawer"><div class="evidence-box">${evidenceBody}</div></div>
+          </div>`;
+        });
+        $('forensicMatrix').innerHTML = visibleRows ? matrixHtml : `<div style="padding:24px;text-align:center;" class="mono">No elements match filter.</div>`;
+        $('exportSummaryText').textContent = `BENCH RESULT: ${m.detectedCount}/14 ELEMENTS • INDEX ${m.index}/100 • ${m.tier.label.toUpperCase()}`;
+      }
+
+      function applyServerReport(report, modeOverride) {
+        state.lastReport = report;
+        state.sourceMode = modeOverride || report.sourceMode || 'static';
+        state.liveMeta = report.liveMeta || (modeOverride === 'saved' ? { title: report.target, url: report.target } : null);
+        state.lastDurationMs = report.durationMs || 0;
+        state.bonusDiagnostics = report.bonusDiagnostics || [];
+        SPEC.elements.forEach((el) => {
+          const item = report.elements[el.code] || {};
+          state.elements[el.id].autoCount = item.count || 0;
+          state.elements[el.id].autoEvidence = item.evidence || [];
+          state.elements[el.id].autoHits = item.hits || [];
+          state.elements[el.id].manualOverride = null;
+        });
+        $('parseTime').textContent = state.lastDurationMs + ' ms';
+        renderAll();
+      }
+
+      async function runAnalysis(saveRun) {
+        const raw = $('codeInput').value;
+        $('charCount').textContent = raw.length.toLocaleString() + ' chars';
+        $('lineCount').textContent = (raw ? raw.split(/\r?\n/).length : 0).toLocaleString() + ' lines';
+        $('liveParseBadge').textContent = raw.trim() ? 'SCANNING…' : 'IDLE';
+
+        const resp = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content: raw,
+            kind: 'auto',
+            label: $('runLabelInput').value.trim() || (state.activePreset ? `Preset: ${state.activePreset}` : 'Direct Input'),
+            agent_name: $('runAgentInput').value.trim(),
+            model_name: $('runModelInput').value.trim(),
+            save: Boolean(saveRun),
+            render_browser: Boolean($('renderBrowserChk').checked)
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          showToast(data.detail || 'Analysis error');
+          return;
+        }
+        applyServerReport(data.report, $('renderBrowserChk').checked ? 'live' : 'static');
+        $('liveParseBadge').textContent = raw.trim() ? 'SCANNED' : 'IDLE';
+        if (saveRun && data.saved) {
+          showToast(`Saved run #${data.saved.id} to Agent Log.`);
+          loadHistory();
+        }
+      }
+
+      async function scanLiveUrl() {
+        const url = $('liveUrlInput').value.trim();
+        if (!url) { showToast('Enter an http:// or https:// URL.'); return; }
+        const btn = $('scanLiveUrlBtn');
+        btn.disabled = true; btn.textContent = 'Scanning…';
+        try {
+          const resp = await fetch('/api/scan-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              url,
+              label: $('runLabelInput').value.trim(),
+              agent_name: $('runAgentInput').value.trim(),
+              model_name: $('runModelInput').value.trim(),
+              save: true
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok) { showToast(data.detail || 'Live URL scan failed.'); return; }
+          applyServerReport(data.report, 'live');
+          showToast('Live Chromium scan complete!');
+          loadHistory();
+        } catch (err) {
+          showToast('Live URL scan error: ' + err.message);
+        } finally {
+          btn.disabled = false; btn.textContent = 'Scan Live URL';
+        }
+      }
+
+      async function runCompare() {
+        const before_content = $('compareBeforeInput').value;
+        const after_content = $('compareAfterInput').value;
+        const resp = await fetch('/api/compare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ before_content, after_content, before_label: 'Before', after_label: 'After' })
+        });
+        const d = await resp.json();
+        if (!resp.ok) { showToast('Compare failed'); return; }
+        const deltaIdx = d.delta.slopstrapIndex;
+        const deltaEl = d.delta.elementsDetected;
+        const cls = d.delta.improved ? 'delta-pos' : (deltaIdx > 0 ? 'delta-neg' : '');
+        $('compareResultBox').innerHTML = `
+          <div><strong>Before:</strong> ${d.beforeSummary.elementsDetected}/14 (${d.beforeSummary.slopstrapIndex}/100, ${escapeHtml(d.beforeSummary.tier)})</div>
+          <div><strong>After:</strong> ${d.afterSummary.elementsDetected}/14 (${d.afterSummary.slopstrapIndex}/100, ${escapeHtml(d.afterSummary.tier)})</div>
+          <div style="margin-top:6px;"><strong>Delta:</strong> <span class="${cls}">${deltaEl >= 0 ? '+' : ''}${deltaEl} elements, ${deltaIdx >= 0 ? '+' : ''}${deltaIdx} index</span></div>
+          <div style="margin-top:6px;"><strong>Resolved (${d.resolvedElements.length}):</strong> ${d.resolvedElements.map((x) => escapeHtml(x.code + ' ' + x.name)).join(', ') || 'None'}</div>
+          <div><strong>Introduced (${d.introducedElements.length}):</strong> ${d.introducedElements.map((x) => escapeHtml(x.code + ' ' + x.name)).join(', ') || 'None'}</div>
+        `;
+      }
+
+      async function loadHistory() {
+        try {
+          const [lbResp, runsResp] = await Promise.all([fetch('/api/leaderboard'), fetch('/api/runs?limit=25')]);
+          const lb = await lbResp.json();
+          const runsData = await runsResp.json();
+          $('lbTotalRuns').textContent = String(lb.totals.total_runs);
+          $('lbAvgIndex').textContent = String(lb.totals.avg_slop_index);
+          $('lbAvgHits').textContent = String(lb.totals.avg_detected);
+          $('lbCleanRuns').textContent = String(lb.totals.clean_runs);
+
+          $('lbModelBody').innerHTML = (lb.by_model || []).length
+            ? lb.by_model.map((r) => `<tr><td>${escapeHtml(r.name)}</td><td>${r.runs}</td><td>${r.avg_index}</td><td>${r.avg_detected}</td><td>${r.clean_runs}</td></tr>`).join('')
+            : '<tr><td colspan="5" class="mono">No runs saved yet.</td></tr>';
+
+          $('recentRunsBody').innerHTML = (runsData.runs || []).length
+            ? runsData.runs.map((r) => `<tr class="clickable" data-load-run="${escapeHtml(r.id)}">
+                <td>${escapeHtml(normalizeSnippet(r.label || r.target || r.id, 30))}</td>
+                <td>${escapeHtml([r.agent_name, r.model_name].filter(Boolean).join(' / ') || r.source_type)}</td>
+                <td class="mono">${r.detected_count}/14</td>
+                <td class="mono">${r.slop_index}/100</td>
+                <td>${escapeHtml(r.tier_label)}</td>
+              </tr>`).join('')
+            : '<tr><td colspan="5" class="mono">No runs saved yet.</td></tr>';
+        } catch (err) {
+          // Non-fatal
+        }
+      }
+
+      async function loadSavedRun(runId) {
+        const resp = await fetch('/api/runs/' + encodeURIComponent(runId));
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const run = data.run;
+        if (run.input_preview) $('codeInput').value = run.input_preview;
+        applyServerReport(run.report, 'saved');
+        showToast('Loaded saved run ' + runId);
+      }
+
+      function importLiveScanJson(rawJson) {
+        try {
+          const parsed = JSON.parse(String(rawJson || '').trim());
+          if (!parsed || !parsed.elements) throw new Error('Missing elements map.');
+          state.sourceMode = 'live';
+          state.liveMeta = { url: parsed.url || 'Unknown', title: parsed.title || parsed.url || 'Live Scan' };
+          SPEC.elements.forEach((el) => {
+            const item = parsed.elements[el.id] || parsed.elements[String(el.id)] || parsed.elements[el.code] || {};
+            state.elements[el.id].autoCount = item.count || 0;
+            state.elements[el.id].autoEvidence = item.evidence || [];
+            state.elements[el.id].autoHits = [];
+            state.elements[el.id].manualOverride = null;
+          });
+          renderAll();
+          showToast('Live scan JSON imported.');
+        } catch (err) {
+          showToast('Invalid JSON: ' + err.message);
+        }
+      }
+
+      function buildMarkdownScorecard() {
+        const m = computeMetrics();
+        const lines = [
+          '## EXO Slopbench Report', '',
+          `> **Score:** \`${m.detectedCount}/14\` • **Index:** \`${m.index}/100\` • **${m.tier.label}**`, '',
+          '| # | Element | Status | Count |', '| :-: | --- | :-: | :-: |',
+          ...SPEC.elements.map((el) => {
+            const c = getEffectiveCount(el.id);
+            return `| ${el.code} | ${el.name} | ${c > 0 ? 'DETECTED' : 'CLEAN'} | ${c} |`;
+          })
+        ];
+        return lines.join('\n');
+      }
+
+      function buildDevtoolsSnippet() {
+        const fn = function () {
+          var d = document, txt = (d.body ? d.body.innerText : '') || '', html = d.documentElement ? d.documentElement.innerHTML : '', res = {};
+          for (var i = 1; i <= 14; i++) res[i] = { count: 0, evidence: [] };
+          var add = function (id, msg) { res[id].count++; if (res[id].evidence.length < 6) res[id].evidence.push(String(msg).slice(0, 100)); };
+          Array.prototype.slice.call(d.querySelectorAll('body *')).slice(0, 2200).forEach(function (el) {
+            if (!el || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+            var cs = getComputedStyle(el), cls = typeof el.className === 'string' ? el.className : '', t = (el.textContent || '').trim();
+            if (/slop-status|slop-dot|animate-ping/.test(cls) || ((/ping|pulse/i.test(cs.animationName)) && parseFloat(cs.width) <= 20)) add(1, 'Dot: ' + cls.slice(0, 40));
+            if (parseFloat(cs.borderLeftWidth) >= 3 && cs.borderLeftStyle !== 'none' && parseFloat(cs.borderTopWidth) < parseFloat(cs.borderLeftWidth)) add(2, 'Left border: ' + cs.borderLeftWidth);
+            if ((el.tagName === 'BUTTON' || el.tagName === 'A') && (/gradient\(/i.test(cs.backgroundImage) || /slop-btn|shimmer/.test(cls))) add(3, 'CTA: ' + t.slice(0, 40));
+            if (el.tagName !== 'BUTTON' && t.length > 1 && t.length < 60 && parseFloat(cs.borderRadius) >= 99 && parseFloat(cs.fontSize) <= 13.5) add(4, 'Pill: ' + t.slice(0, 40));
+            if (cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') add(5, 'Gradient text: ' + t.slice(0, 40));
+            if (/blur\(/i.test(cs.backdropFilter || cs.webkitBackdropFilter || '')) add(8, 'Frosted glass');
+          });
+          var json = JSON.stringify({ source: 'slopstrap-live-scanner', url: location.href, title: d.title, elements: res }, null, 2);
+          try { navigator.clipboard.writeText(json); } catch (e) {}
+          console.log(json);
+        };
+        return '(' + fn.toString().replace(/\s+/g, ' ') + ')();';
+      }
+
+      async function init() {
+        const specResp = await fetch('/api/spec');
+        SPEC = await specResp.json();
+        SPEC.elements.forEach((el) => {
+          state.elements[el.id] = { autoCount: 0, autoEvidence: [], autoHits: [], manualOverride: null };
+        });
+
+        const snippet = buildDevtoolsSnippet();
+        $('scannerSnippetPreview').textContent = snippet;
+        $('bookmarkletLink').setAttribute('href', 'javascript:' + encodeURIComponent(snippet));
+
+        $('modeToggleBtn').addEventListener('click', function () {
+          state.slopMode = !state.slopMode;
+          document.body.classList.toggle('slop-mode', state.slopMode);
+          this.setAttribute('aria-pressed', state.slopMode ? 'true' : 'false');
+          $('modeToggleLabel').textContent = state.slopMode ? 'SLOPSTRAP MODE (HYPOCRITE)' : 'BENCH MODE: FORENSIC (0% SLOP)';
+          $('modeIndicator').style.background = state.slopMode ? '#f0abfc' : 'var(--accent-clean)';
+          renderAll();
+        });
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-tab');
+            state.activeTab = target;
+            document.querySelectorAll('.tab-btn').forEach((b) => {
+              const act = b === btn;
+              b.classList.toggle('active', act);
+              b.setAttribute('aria-selected', act ? 'true' : 'false');
+            });
+            document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + target));
+            if (target === 'history') loadHistory();
+          });
+        });
+
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-preset');
+            if (!SPEC.presets[key]) return;
+            state.activePreset = key;
+            document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active-preset', b === btn));
+            $('codeInput').value = SPEC.presets[key];
+            runAnalysis(false);
+          });
+        });
+
+        let debounceTimer = null;
+        $('codeInput').addEventListener('input', () => {
+          state.activePreset = null;
+          document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active-preset'));
+          clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => runAnalysis(false), 220);
+        });
+
+        $('analyzeNowBtn').addEventListener('click', () => runAnalysis(false));
+        $('saveRunBtn').addEventListener('click', () => runAnalysis(true));
+        $('clearInputBtn').addEventListener('click', () => { $('codeInput').value = ''; state.activePreset = null; runAnalysis(false); });
+        $('scanLiveUrlBtn').addEventListener('click', scanLiveUrl);
+        $('runCompareBtn').addEventListener('click', runCompare);
+        $('loadCurrentToBeforeBtn').addEventListener('click', () => { $('compareBeforeInput').value = $('codeInput').value; });
+        $('loadCurrentToAfterBtn').addEventListener('click', () => { $('compareAfterInput').value = $('codeInput').value; });
+        $('refreshHistoryBtn').addEventListener('click', loadHistory);
+
+        $('toggleJsonDrawerBtn').addEventListener('click', function () {
+          const open = $('jsonImportDrawer').classList.toggle('open');
+          $('jsonDrawerArrow').textContent = open ? '▾' : '▸';
+        });
+        $('importJsonBtn').addEventListener('click', () => importLiveScanJson($('jsonImportInput').value));
+        $('loadScannerJsonBtn').addEventListener('click', () => importLiveScanJson($('scannerJsonPaste').value));
+        $('clearLiveScanBtn').addEventListener('click', () => runAnalysis(false));
+        $('copyScannerBtn').addEventListener('click', () => copyToClipboard(snippet, 'DevTools snippet copied.'));
+        $('resetOverridesBtn').addEventListener('click', () => {
+          SPEC.elements.forEach((el) => { state.elements[el.id].manualOverride = null; });
+          renderAll();
+        });
+
+        document.querySelectorAll('.filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.filter = btn.getAttribute('data-filter');
+            document.querySelectorAll('.filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            renderAll();
+          });
+        });
+
+        $('toggleAllEvidenceBtn').addEventListener('click', function () {
+          state.allExpanded = !state.allExpanded;
+          state.expandedIds.clear();
+          if (state.allExpanded) SPEC.elements.forEach((el) => state.expandedIds.add(el.id));
+          this.textContent = state.allExpanded ? 'Collapse Evidence' : 'Expand Evidence';
+          renderAll();
+        });
+
+        document.addEventListener('click', (e) => {
+          const stepBtn = e.target.closest('[data-step-id]');
+          if (stepBtn) {
+            const id = Number(stepBtn.getAttribute('data-step-id'));
+            const step = Number(stepBtn.getAttribute('data-step'));
+            const next = Math.max(0, getEffectiveCount(id) + step);
+            state.elements[id].manualOverride = next === state.elements[id].autoCount ? null : next;
+            renderAll(); return;
+          }
+          const evBtn = e.target.closest('[data-toggle-evidence]');
+          if (evBtn) {
+            const id = Number(evBtn.getAttribute('data-toggle-evidence'));
+            if (state.expandedIds.has(id)) state.expandedIds.delete(id);
+            else state.expandedIds.add(id);
+            renderAll(); return;
+          }
+          const segBtn = e.target.closest('[data-jump-id]');
+          if (segBtn) {
+            const id = Number(segBtn.getAttribute('data-jump-id'));
+            state.filter = 'all';
+            document.querySelectorAll('.filter-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-filter') === 'all'));
+            state.expandedIds.add(id);
+            renderAll();
+            const row = $('matrix-row-' + id);
+            if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.classList.add('flash-highlight'); }
+            return;
+          }
+          const runRow = e.target.closest('[data-load-run]');
+          if (runRow) loadSavedRun(runRow.getAttribute('data-load-run'));
+        });
+
+        document.addEventListener('change', (e) => {
+          const chk = e.target.closest('[data-manual-check]');
+          if (chk) {
+            const id = Number(chk.getAttribute('data-manual-check'));
+            if (chk.checked) state.elements[id].manualOverride = state.elements[id].autoCount > 0 ? null : 1;
+            else state.elements[id].manualOverride = state.elements[id].autoCount === 0 ? null : 0;
+            renderAll();
+          }
+        });
+
+        $('copyMarkdownBtn').addEventListener('click', () => copyToClipboard(buildMarkdownScorecard(), 'Markdown Scorecard copied.'));
+        $('copyJsonBtn').addEventListener('click', () => copyToClipboard(JSON.stringify(state.lastReport || {}, null, 2), 'JSON Report copied.'));
+        $('resetBenchBtn').addEventListener('click', () => { $('codeInput').value = ''; state.activePreset = null; runAnalysis(false); });
+
+        // Boot with Typical SaaS preset
+        $('codeInput').value = SPEC.presets.saas || '';
+        document.querySelector('.preset-btn[data-preset="saas"]')?.classList.add('active-preset');
+        await runAnalysis(false);
+        loadHistory();
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>

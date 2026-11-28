@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "exo.slopbench",
+  "name": "EXO Slopbench",
+  "version": "1.0.0",
+  "description": "14-point forensic Slopstrap benchmark for Loom agents and UI/copy outputs (stdio MCP + tailnet web dashboard + headless Chromium live scanner).",
+  "kind": "mcp",
+  "workspace_root": ".",
+  "cwd": ".",
+  "mcp": {
+    "name": "slopbench",
+    "transport": "stdio",
+    "command": [
+      "{python}",
+      "mcp_server.py"
+    ],
+    "cwd": ".",
+    "attach": true,
+    "scope": [
+      "ordinary"
+    ]
+  },
+  "dashboard": {
+    "url": "http://127.0.0.1:8106/",
+    "label": "Open Slopbench",
+    "command": [
+      "C:\\Python314\\python.exe",
+      "server.py",
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8106"
+    ],
+    "cwd": "."
+  }
+}
